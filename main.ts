@@ -1,15 +1,13 @@
-// Willowmere Vale — The Lantern Road, an open-world courier adventure
-// (Node 22, standard library only): the game is this directory's game/
-// folder, plain static files a desktop browser loads offline
-// (game/index.html and its ES modules, no library and no network
-// request), and the program hands it in. It copies game/ and
-// screenshots/ from beside this file to /output and writes
-// /output/dossier.json, the summary the judge reads, with the vendored
-// make.fun library. In the game you are Mira, courier of one living
-// valley — village, windmill, mushroom grove, lake and bridge, old
-// stones, waterfall and beacon summit — crossed on foot and in a brass
-// runabout along a golden route, through a five-task chain that ends
-// with lighting the Sunspire Beacon at dusk.
+// Willowmere Vale — The Lantern Road, a best-open-world-game-20261224-0000 entry
+// (Node 22, standard library only): the game is this directory's game/ folder, plain
+// static files a desktop browser loads offline (game/index.html and its ES modules,
+// no library and no network request), and the program hands it in. It copies game/
+// and screenshots/ from beside this file to /output and writes /output/dossier.json,
+// the summary the judge reads, with the vendored make.fun library. The game is a
+// top-down open-world courier adventure in one hand-built valley: Mira delivers the
+// glowing Sunparcel, gathers fallen starshards, races a brass runabout east over
+// the river bridge and lights the Sunspire Beacon at dusk — all art painted in
+// canvas shapes, all sound WebAudio synth.
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:

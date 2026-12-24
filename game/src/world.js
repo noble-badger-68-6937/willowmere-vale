@@ -1,36 +1,41 @@
-// The valley itself: landmarks, roads, buildings, trees, people and the
-// route graph the golden guide-line follows. Everything is placed by
-// hand or by a seeded scatter, so the world is the same every visit.
-
-import { WORLD_W, WORLD_H, makeRng, dist, clamp } from './config.js';
+// The hand-built valley: landmarks, roads, houses, people and scatter.
+import { WORLD, makeRng, dist } from './config.js';
 
 export const LANDMARKS = [
-  { id: 'village', name: 'Brindleford Village', icon: '⌂', x: 820, y: 1720, r: 300,
-    blurb: 'Coral roofs, a clocktower and the best plum tarts in the vale.' },
-  { id: 'windmill', name: 'Tallow Windmill', icon: '✿', x: 620, y: 600, r: 210,
-    blurb: 'Its sails have turned since before anyone can remember.' },
-  { id: 'grove', name: 'Mushroom Grove', icon: '🍄', x: 1480, y: 970, r: 260,
-    blurb: 'Caps as big as umbrellas. Starshards fall here at night.' },
-  { id: 'emberwood', name: 'Emberwood', icon: '🍂', x: 1280, y: 420, r: 280,
-    blurb: 'Autumn all year round, and the leaves never quite land.' },
-  { id: 'stones', name: 'The Old Stones', icon: '◆', x: 2320, y: 1150, r: 220,
-    blurb: 'Nine stones, one hum. Nobody agrees what they count.' },
-  { id: 'lake', name: 'Willowmere Lake', icon: '≈', x: 2050, y: 1860, r: 420,
-    blurb: 'Still as glass at dawn; the dock boats leave at first light.' },
-  { id: 'falls', name: 'Crystal Falls', icon: '✦', x: 2920, y: 740, r: 240,
-    blurb: 'The river leaps off the cliff in a sheet of rainbows.' },
-  { id: 'beacon', name: 'Sunspire Beacon', icon: '☀', x: 3120, y: 380, r: 230,
-    blurb: 'Light it at dusk and the whole vale answers with lanterns.' },
+  { id: 'village', name: 'Brindleford Village', icon: '⌂', x: 820, y: 1720, radius: 420 },
+  { id: 'windmill', name: 'Tallow Windmill', icon: '✿', x: 620, y: 600, radius: 300 },
+  { id: 'grove', name: 'Mushroom Grove', icon: '🍄', x: 1480, y: 970, radius: 320 },
+  { id: 'emberwood', name: 'Emberwood', icon: '🍂', x: 1280, y: 420, radius: 320 },
+  { id: 'stones', name: 'The Old Stones', icon: '◆', x: 2320, y: 1150, radius: 300 },
+  { id: 'lake', name: 'Willowmere Lake', icon: '≈', x: 2050, y: 1860, radius: 420 },
+  { id: 'falls', name: 'Crystal Falls', icon: '✦', x: 2920, y: 740, radius: 320 },
+  { id: 'beacon', name: 'Sunspire Beacon', icon: '☀', x: 3120, y: 380, radius: 320 },
 ];
 
-export const LAKE = { x: 2050, y: 1880, rx: 580, ry: 330 };
-// The river runs from Crystal Falls down to the lake's north shore.
+export const LAKE = { x: 2050, y: 1860, rx: 580, ry: 330 };
 export const RIVER = [
-  [2920, 800], [2760, 980], [2560, 1150], [2400, 1330],
-  [2280, 1500], [2200, 1640], [2140, 1760],
+  [2920, 800], [2760, 960], [2560, 1120], [2380, 1240],
+  [2285, 1295], [2220, 1460], [2160, 1640], [2140, 1760],
+];
+export const BRIDGE = { x: 2285, y: 1295, rot: -0.62 };
+export const DOCK = { x: 2010, y: 2235 };
+export const CLOCKTOWER = { x: 820, y: 1668 };
+export const PLAZA = { x: 820, y: 1780 };
+export const WINDMILL = { x: 620, y: 600 };
+export const BEACON = { x: 3120, y: 380 };
+export const FALLS = { x: 2920, y: 740 };
+export const STONES = { x: 2320, y: 1150, rx: 105, ry: 78 };
+export const STALLS = [
+  { x: 655, y: 1835, awning: '#ef6f5c' },
+  { x: 985, y: 1835, awning: '#1f8a8c' },
+];
+export const SIGNPOSTS = [
+  { x: 905, y: 1560, a: 'Windmill', b: 'Village' },
+  { x: 1215, y: 1510, a: 'Old Stones', b: 'Mushrooms' },
+  { x: 2025, y: 1370, a: 'Crystal Falls', b: 'Lake Dock' },
 ];
 
-// Road graph: the golden route is a shortest path over these nodes.
+// Road graph used for the golden route (Dijkstra over these nodes).
 export const ROAD_NODES = {
   village: [820, 1830], northgate: [795, 1460], millroad: [715, 1060],
   windmill: [645, 690], crossroads: [1180, 1490], grove: [1470, 1090],
@@ -41,215 +46,227 @@ export const ROAD_NODES = {
 };
 export const ROAD_EDGES = [
   ['village', 'northgate'], ['northgate', 'millroad'], ['millroad', 'windmill'],
-  ['village', 'crossroads'], ['crossroads', 'grove'], ['grove', 'emberwood'],
-  ['crossroads', 'bridge'], ['bridge', 'stones'], ['stones', 'fallsfoot'],
-  ['fallsfoot', 'falls'], ['falls', 'summitpath'], ['summitpath', 'beacon'],
-  ['village', 'southfield'], ['southfield', 'dockroad'], ['dockroad', 'dock'],
-  ['dockroad', 'lakeshore'], ['lakeshore', 'bridge'], ['grove', 'bridge'],
-  ['northgate', 'crossroads'],
+  ['northgate', 'crossroads'], ['crossroads', 'grove'], ['grove', 'emberwood'],
+  ['millroad', 'emberwood'], ['crossroads', 'bridge'], ['bridge', 'stones'],
+  ['stones', 'fallsfoot'], ['fallsfoot', 'falls'], ['falls', 'summitpath'],
+  ['summitpath', 'beacon'], ['village', 'southfield'], ['southfield', 'dockroad'],
+  ['dockroad', 'lakeshore'], ['lakeshore', 'dock'], ['dockroad', 'crossroads'],
+  ['grove', 'bridge'],
 ];
-
-// Curved road ribbons painted on the ground (through the graph nodes).
+// Painted road ribbons following the same graph (with gentle bends).
 export const ROADS = [
-  [[820, 2050], [820, 1830], [795, 1460], [715, 1060], [645, 690], [628, 625]],
-  [[820, 1830], [1180, 1490], [1470, 1090], [1480, 985]],
-  [[1470, 1090], [1310, 580], [1285, 450]],
-  [[1180, 1490], [1990, 1345], [2320, 1225], [2700, 940], [2895, 805]],
-  [[2895, 805], [3035, 555], [3120, 420]],
-  [[820, 1900], [1050, 2180], [1390, 2090], [2010, 2235]],
-  [[1390, 2090], [1640, 1960], [1990, 1345]],
-  [[1470, 1090], [1990, 1345]],
+  [[820, 1830], [805, 1650], [795, 1460], [760, 1250], [715, 1060], [680, 860], [645, 690]],
+  [[795, 1460], [980, 1490], [1180, 1490], [1330, 1290], [1470, 1090], [1400, 830], [1310, 580]],
+  [[715, 1060], [920, 900], [1120, 720], [1310, 580]],
+  [[1180, 1490], [1500, 1420], [1780, 1370], [1990, 1345], [2160, 1280], [2320, 1225]],
+  [[1470, 1090], [1720, 1170], [1990, 1345]],
+  [[2320, 1225], [2500, 1080], [2700, 940], [2895, 805], [3035, 555], [3120, 420]],
+  [[820, 1830], [900, 2020], [1050, 2180], [1240, 2140], [1390, 2090], [1520, 2020], [1640, 1960], [1840, 2120], [2010, 2235]],
+  [[1390, 2090], [1310, 1800], [1180, 1490]],
 ];
 
+const house = (x, y, w, h, roof, sign) => ({ x, y, w, h, roof, sign });
+// Eight houses ring the plaza; six farms sit further out.
 export const HOUSES = [
-  // Brindleford village ring around the plaza
-  { x: 600, y: 1620, w: 150, h: 110, roof: '#d9534a', wall: '#f6e7c8', sign: 'Bakery' },
-  { x: 1045, y: 1625, w: 145, h: 108, roof: '#1f8a8c', wall: '#f7d9c4', sign: 'Inn' },
-  { x: 575, y: 1860, w: 138, h: 104, roof: '#7a4a8c', wall: '#f6e7c8', sign: 'Post' },
-  { x: 1060, y: 1875, w: 150, h: 112, roof: '#d9534a', wall: '#fdf0d5', sign: 'Smithy' },
-  { x: 665, y: 1485, w: 128, h: 96, roof: '#1f8a8c', wall: '#f7d9c4' },
-  { x: 985, y: 1480, w: 132, h: 98, roof: '#e8873a', wall: '#f6e7c8' },
-  { x: 470, y: 1740, w: 120, h: 92, roof: '#d9534a', wall: '#fdf0d5' },
-  { x: 1175, y: 1745, w: 124, h: 94, roof: '#1f8a8c', wall: '#f6e7c8' },
-  // Outlying farms and cottages
-  { x: 430, y: 920, w: 132, h: 100, roof: '#d9534a', wall: '#f6e7c8', sign: 'Farm' },
-  { x: 1080, y: 760, w: 120, h: 92, roof: '#7a4a8c', wall: '#f7d9c4' },
-  { x: 1760, y: 820, w: 126, h: 96, roof: '#1f8a8c', wall: '#fdf0d5', sign: 'Herbalist' },
-  { x: 2520, y: 1520, w: 130, h: 98, roof: '#e8873a', wall: '#f6e7c8' },
-  { x: 1880, y: 2320, w: 128, h: 96, roof: '#1f8a8c', wall: '#f7d9c4', sign: 'Dock' },
-  { x: 330, y: 2150, w: 134, h: 100, roof: '#7a4a8c', wall: '#f6e7c8' },
+  house(600, 1620, 150, 120, 0, 'Bakery'), house(1040, 1620, 150, 120, 3, 'Inn'),
+  house(560, 1780, 140, 112, 2, 'Post'), house(1080, 1780, 150, 118, 1, 'Smithy'),
+  house(540, 2090, 138, 110, 4, ''), house(1100, 2090, 138, 110, 0, ''),
+  house(700, 1520, 126, 104, 1, ''), house(950, 1520, 126, 104, 2, ''),
+  house(380, 1180, 132, 106, 2, 'Farm'), house(1240, 1980, 132, 106, 0, 'Farm'),
+  house(420, 2260, 140, 112, 4, 'Farm'), house(1720, 560, 126, 102, 1, ''),
+  house(2580, 1620, 132, 106, 3, 'Farm'), house(860, 760, 124, 100, 0, ''),
 ];
 
 export const NPCS = [
-  { id: 'poppy', name: 'Elder Poppy', x: 880, y: 1790, home: [880, 1790], wander: 60,
-    cloak: '#7a4a8c', hat: '#ffc53d', skin: '#f2c49b',
-    lines: ['Mira! The Sunparcel must reach the windmill before dusk.',
-      'Follow the golden route, dear. It never lies.'] },
-  { id: 'marta', name: 'Marta the Baker', x: 690, y: 1745, home: [690, 1745], wander: 45,
-    cloak: '#d9534a', hat: '#fff7e6', skin: '#c98a5e',
-    lines: ['Plum tarts, still warm!', 'The clocktower bell rings on the hour.'] },
-  { id: 'pip', name: 'Pip', x: 760, y: 1880, home: [820, 1860], wander: 170,
-    cloak: '#12808a', hat: '#ff6b4a', skin: '#f2c49b',
-    lines: ['I hid a starshard by the big mushroom!', 'Race you to the bridge!'] },
-  { id: 'bram', name: 'Bram the Miller', x: 700, y: 665, home: [700, 665], wander: 55,
-    cloak: '#8a5a36', hat: '#f2c94c', skin: '#e0a878',
-    lines: ['Mind the sails, courier.', 'Flour for the whole vale, ground by wind.'] },
-  { id: 'fern', name: 'Fern', x: 1430, y: 1010, home: [1430, 1010], wander: 120,
-    cloak: '#2c7a47', hat: '#e4572e', skin: '#a86b42',
-    lines: ['The grove glows after rain.', 'Starshards sing if you hold them close.'] },
-  { id: 'tam', name: 'Old Tam', x: 2285, y: 1205, home: [2285, 1205], wander: 40,
-    cloak: '#67737f', hat: '#22303c', skin: '#f2c49b',
-    lines: ['Nine stones. I counted again this morning.', 'They hum louder near dusk.'] },
-  { id: 'rue', name: 'Captain Rue', x: 1985, y: 2205, home: [1985, 2205], wander: 70,
-    cloak: '#1d7fa8', hat: '#d9534a', skin: '#8a5a3b',
-    lines: ['Lake is calm. Good rowing weather.', 'Mind the shallows by the reeds.'] },
-  { id: 'sella', name: 'Sella', x: 2830, y: 845, home: [2830, 845], wander: 90,
-    cloak: '#8b6fd8', hat: '#7fe3e0', skin: '#f2c49b',
-    lines: ['The falls throw rainbows at noon.', 'The summit path starts just east.'] },
+  { name: 'Elder Poppy', x: 880, y: 1790, cloak: '#7a6aa8', hat: '#f4b942', skin: '#f2c49b',
+    lines: ['Mira! The Sunparcel is warm today — it wants the road.', 'Take it north to Bram at the windmill, dear. Follow the gold.'] },
+  { name: 'Marta the Baker', x: 640, y: 1740, cloak: '#c94f43', hat: '#fff6df', skin: '#e8a87c',
+    lines: ['Honey buns, still warm! The whole vale smells of them.', 'Mind the sheep on the mill road, they own it.'] },
+  { name: 'Pip', x: 740, y: 1900, cloak: '#4f7fa8', hat: '#ef6f5c', skin: '#f7d2ae',
+    lines: ['I counted twelve starshards fell last night!', 'The grove ones are biggest. I saw them glow.'] },
+  { name: 'Bram the Miller', x: 700, y: 665, cloak: '#8a6d3b', hat: '#e8c15a', skin: '#d99a6c',
+    lines: ['A Sunparcel? For me? The sails will sing tonight.', 'While you are out — gather me five fallen starshards.'] },
+  { name: 'Fern', x: 1460, y: 1010, cloak: '#3f8f4f', hat: '#d9534f', skin: '#f2c49b',
+    lines: ['Shh. The mushrooms are dreaming in colour.', 'Starshards hum if you hold them to your ear.'] },
+  { name: 'Old Tam', x: 2320, y: 1060, cloak: '#66727f', hat: '#42536b', skin: '#c98a5e',
+    lines: ['The stones remember every road ever walked.', 'You came by runabout? Then the east road knows you.'] },
+  { name: 'Captain Rue', x: 1980, y: 2200, cloak: '#14666e', hat: '#26313d', skin: '#a86a42',
+    lines: ['Lake is glass today. Perfect for drifting.', 'The falls feed her, the beacon watches her.'] },
+  { name: 'Sella', x: 2860, y: 830, cloak: '#d98a3d', hat: '#7a6aa8', skin: '#f7d2ae',
+    lines: ['Crystal Falls sings in three notes. Listen…', 'Light the Sunspire and the whole vale answers.'] },
 ];
 
 export const SHARDS = [
   [1420, 905], [1560, 1010], [1365, 1055], [1525, 860], [1610, 940],
   [700, 520], [1180, 1330], [2280, 1085], [2980, 660], [1760, 2060],
   [420, 1320], [2640, 1080],
-].map(([x, y], i) => ({ id: i, x, y, taken: false }));
+].map(([x, y]) => ({ x, y, taken: false }));
+
+export function segmentDist(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay;
+  const len2 = dx * dx + dy * dy || 1;
+  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2));
+  return Math.hypot(px - (ax + dx * t), py - (ay + dy * t));
+}
 
 export function isWater(x, y) {
-  const dx = (x - LAKE.x) / LAKE.rx, dy = (y - LAKE.y) / LAKE.ry;
-  if (dx * dx + dy * dy < 1) return true;
+  const e = ((x - LAKE.x) / LAKE.rx) ** 2 + ((y - LAKE.y) / LAKE.ry) ** 2;
+  if (e < 1) return true;
   for (let i = 0; i < RIVER.length - 1; i++) {
-    if (segmentDist(x, y, RIVER[i], RIVER[i + 1]) < 46) return true;
+    if (segmentDist(x, y, ...RIVER[i], ...RIVER[i + 1]) < 46) return true;
   }
   return false;
 }
 
-export function segmentDist(px, py, a, b) {
-  const vx = b[0] - a[0], vy = b[1] - a[1];
-  const t = clamp(((px - a[0]) * vx + (py - a[1]) * vy) / (vx * vx + vy * vy), 0, 1);
-  return dist(px, py, a[0] + vx * t, a[1] + vy * t);
-}
-
 export function roadDist(x, y) {
-  let best = 1e9;
+  let best = Infinity;
   for (const road of ROADS) {
     for (let i = 0; i < road.length - 1; i++) {
-      best = Math.min(best, segmentDist(x, y, road[i], road[i + 1]));
+      best = Math.min(best, segmentDist(x, y, ...road[i], ...road[i + 1]));
     }
   }
   return best;
 }
 
-// Shortest road route from a point to a target, as a list of waypoints.
-export function findRoute(fromX, fromY, toX, toY) {
-  const ids = Object.keys(ROAD_NODES);
-  const nearest = (x, y) => ids.reduce((best, id) =>
-    dist(x, y, ...ROAD_NODES[id]) < dist(x, y, ...ROAD_NODES[best]) ? id : best, ids[0]);
-  const start = nearest(fromX, fromY), goal = nearest(toX, toY);
-  const cost = { [start]: 0 }, prev = {}, open = new Set([start]);
-  while (open.size) {
-    let cur = null;
-    for (const id of open) if (cur === null || cost[id] < cost[cur]) cur = id;
-    if (cur === goal) break;
-    open.delete(cur);
-    for (const [a, b] of ROAD_EDGES) {
-      const next = a === cur ? b : b === cur ? a : null;
-      if (!next) continue;
-      const c = cost[cur] + dist(...ROAD_NODES[cur], ...ROAD_NODES[next]);
-      if (cost[next] === undefined || c < cost[next]) {
-        cost[next] = c; prev[next] = cur; open.add(next);
+function nearestNode(x, y) {
+  let best = null, bestD = Infinity;
+  for (const [name, [nx, ny]] of Object.entries(ROAD_NODES)) {
+    const d = dist(x, y, nx, ny);
+    if (d < bestD) { bestD = d; best = name; }
+  }
+  return best;
+}
+
+// Dijkstra over the road graph; returns world points from -> target.
+export function findRoute(fx, fy, tx, ty) {
+  const start = nearestNode(fx, fy), goal = nearestNode(tx, ty);
+  const adj = new Map(Object.keys(ROAD_NODES).map((n) => [n, []]));
+  for (const [a, b] of ROAD_EDGES) {
+    const w = dist(...ROAD_NODES[a], ...ROAD_NODES[b]);
+    adj.get(a).push([b, w]); adj.get(b).push([a, w]);
+  }
+  const distMap = new Map([[start, 0]]);
+  const prev = new Map();
+  const queue = [[0, start]];
+  while (queue.length) {
+    queue.sort((a, b) => a[0] - b[0]);
+    const [d, node] = queue.shift();
+    if (node === goal) break;
+    if (d > (distMap.get(node) ?? Infinity)) continue;
+    for (const [next, w] of adj.get(node)) {
+      const nd = d + w;
+      if (nd < (distMap.get(next) ?? Infinity)) {
+        distMap.set(next, nd); prev.set(next, node); queue.push([nd, next]);
       }
     }
   }
-  const path = [];
-  for (let id = goal; id; id = prev[id]) path.unshift(ROAD_NODES[id]);
-  return [[fromX, fromY], ...path, [toX, toY]];
+  const names = [goal];
+  while (names[0] !== start && prev.has(names[0])) names.unshift(prev.get(names[0]));
+  const points = [{ x: fx, y: fy }, ...names.map((n) => ({ x: ROAD_NODES[n][0], y: ROAD_NODES[n][1] })), { x: tx, y: ty }];
+  // Drop near-duplicate joints so the ribbon does not kink.
+  return points.filter((p, i) => i === 0 || dist(p.x, p.y, points[i - 1].x, points[i - 1].y) > 24);
 }
 
 export function routeLength(points) {
   let total = 0;
-  for (let i = 0; i < points.length - 1; i++) {
-    total += dist(points[i][0], points[i][1], points[i + 1][0], points[i + 1][1]);
-  }
+  for (let i = 1; i < points.length; i++) total += dist(points[i - 1].x, points[i - 1].y, points[i].x, points[i].y);
   return total;
 }
 
-function scatterClear(x, y, margin) {
-  if (x < 90 || y < 90 || x > WORLD_W - 90 || y > WORLD_H - 90) return false;
+// Kept clear of trees so key spots (the bridge approach, the village
+// green, the summit path) always read at a glance.
+const CLEARINGS = [
+  [2092, 1342, 210], [902, 2038, 180], [2978, 618, 190], [3062, 545, 170],
+];
+
+function scatterClear(x, y, margin = 0) {
+  for (const [cx, cy, r] of CLEARINGS) if (dist(x, y, cx, cy) < r) return false;
+  if (x < 90 || y < 210 || x > WORLD.w - 90 || y > WORLD.h - 70) return false;
   if (isWater(x, y)) return false;
-  if (roadDist(x, y) < margin) return false;
-  if (dist(x, y, 820, 1780) < 330) return false;          // village plaza
+  if (roadDist(x, y) < 108 + margin) return false;
+  if (dist(x, y, PLAZA.x, PLAZA.y) < 330) return false;
   for (const h of HOUSES) if (dist(x, y, h.x, h.y) < 150) return false;
-  for (const lm of LANDMARKS) if (dist(x, y, lm.x, lm.y) < 120) return false;
+  for (const l of LANDMARKS) if (dist(x, y, l.x, l.y) < 150) return false;
   return true;
 }
 
-// Seeded scatter of trees, rocks, lamps and critters for the whole vale.
+function treeKind(x, y, rng) {
+  if (dist(x, y, 1480, 970) < 330) return rng() < 0.55 ? 'mushroom' : 'round';
+  if (dist(x, y, 1280, 420) < 360) return 'autumn';
+  if (dist(x, y, LAKE.x, LAKE.y) < 720) return rng() < 0.5 ? 'willow' : 'round';
+  if (y < 520 || x > 2950) return rng() < 0.6 ? 'pine' : 'round';
+  return rng() < 0.22 ? 'pine' : 'round';
+}
+
+// Trees, rocks, lamps, flowers and animals — all from one fixed seed.
 export function buildScatter() {
   const rng = makeRng(20261224);
   const trees = [], rocks = [], lamps = [], flowers = [], sheep = [], deer = [];
-  const treeKind = (x, y) => {
-    if (dist(x, y, 1280, 420) < 430) return 'autumn';
-    if (dist(x, y, 1480, 970) < 330) return rng() < 0.55 ? 'mushroom' : 'round';
-    if (x > 2350 || y < 520) return rng() < 0.72 ? 'pine' : 'round';
-    if (dist(x, y, 2050, 1880) < 760) return rng() < 0.6 ? 'willow' : 'round';
-    return rng() < 0.82 ? 'round' : 'pine';
-  };
-  for (let i = 0; i < 1500 && trees.length < 430; i++) {
-    const x = 80 + rng() * (WORLD_W - 160), y = 80 + rng() * (WORLD_H - 160);
-    if (!scatterClear(x, y, 78)) continue;
-    trees.push({ x, y, kind: treeKind(x, y), s: 0.8 + rng() * 0.65, seed: rng() * 10 });
+  let guard = 0;
+  while (trees.length < 430 && guard++ < 9000) {
+    const x = 110 + rng() * (WORLD.w - 220);
+    const y = 240 + rng() * (WORLD.h - 340);
+    if (!scatterClear(x, y)) continue;
+    trees.push({ x, y, kind: treeKind(x, y, rng), s: 0.7 + rng() * 0.55, phase: rng() * 6.28 });
   }
-  // A proud avenue of round trees flanking the village north road.
+  // A planted avenue flanking the north road out of the village.
   for (let y = 1180; y <= 1560; y += 95) {
-    trees.push({ x: 690, y, kind: 'round', s: 1.15, seed: y });
-    trees.push({ x: 905, y: y + 40, kind: 'round', s: 1.05, seed: y + 3 });
+    trees.push({ x: 690, y, kind: 'round', s: 1.05, phase: y * 0.01 });
+    trees.push({ x: 905, y: y + 40, kind: 'round', s: 1.0, phase: y * 0.013 });
   }
-  for (let i = 0; i < 500 && rocks.length < 130; i++) {
-    const x = 80 + rng() * (WORLD_W - 160), y = 80 + rng() * (WORLD_H - 160);
-    if (!scatterClear(x, y, 62)) continue;
-    rocks.push({ x, y, s: 0.6 + rng() * 1.1, seed: rng() * 10 });
+  guard = 0;
+  while (rocks.length < 130 && guard++ < 4000) {
+    const x = 110 + rng() * (WORLD.w - 220);
+    const y = 240 + rng() * (WORLD.h - 340);
+    if (!scatterClear(x, y, -30)) continue;
+    rocks.push({ x, y, s: 0.5 + rng() * 1.3, phase: rng() * 6.28 });
   }
+  // Road lamps every ~230 units, alternating sides.
   for (const road of ROADS) {
+    let carry = 0, side = 1;
     for (let i = 0; i < road.length - 1; i++) {
       const [ax, ay] = road[i], [bx, by] = road[i + 1];
-      const len = dist(ax, ay, bx, by), steps = Math.floor(len / 230);
-      for (let k = 1; k < steps; k++) {
-        const t = k / steps;
-        const side = k % 2 ? 1 : -1;
+      const len = dist(ax, ay, bx, by);
+      for (let d = 230 - carry; d < len; d += 230) {
+        const t = d / len;
         const nx = -(by - ay) / len, ny = (bx - ax) / len;
-        lamps.push({ x: ax + (bx - ax) * t + nx * 58 * side,
-                     y: ay + (by - ay) * t + ny * 58 * side });
+        lamps.push({ x: ax + (bx - ax) * t + nx * 58 * side, y: ay + (by - ay) * t + ny * 58 * side });
+        side = -side;
       }
+      carry = (carry + len) % 230;
     }
   }
-  for (let i = 0; i < 260; i++) {
-    const x = 80 + rng() * (WORLD_W - 160), y = 80 + rng() * (WORLD_H - 160);
-    if (isWater(x, y) || roadDist(x, y) < 55) continue;
-    flowers.push({ x, y, hue: rng(), s: 0.7 + rng() * 0.9, seed: rng() * 10 });
+  guard = 0;
+  while (flowers.length < 260 && guard++ < 5000) {
+    const x = 110 + rng() * (WORLD.w - 220);
+    const y = 240 + rng() * (WORLD.h - 340);
+    if (isWater(x, y) || roadDist(x, y) < 60) continue;
+    flowers.push({ x, y, hue: Math.floor(rng() * 4), s: 0.7 + rng() * 0.8 });
   }
-  const flock = (cx, cy, n, list) => {
-    for (let i = 0; i < n; i++) {
-      list.push({ x: cx + (rng() - 0.5) * 260, y: cy + (rng() - 0.5) * 190,
-        home: [cx, cy], phase: rng() * 10, dir: rng() * 6.28, vx: 0, vy: 0 });
+  for (const [cx, cy] of [[420, 1420], [1720, 560], [2620, 1760]]) {
+    for (let i = 0; i < 6; i++) {
+      sheep.push({ x: cx + (rng() - 0.5) * 260, y: cy + (rng() - 0.5) * 190, angle: rng() * 6.28, phase: rng() * 6.28, vx: 0, vy: 0 });
     }
-  };
-  flock(420, 1420, 7, sheep); flock(1720, 560, 6, sheep); flock(2620, 1760, 6, sheep);
-  flock(1120, 420, 4, deer); flock(2150, 760, 4, deer); flock(560, 2050, 3, deer);
+  }
+  for (const [cx, cy] of [[1120, 420], [2150, 760], [560, 2050]]) {
+    for (let i = 0; i < 3; i++) {
+      deer.push({ x: cx + (rng() - 0.5) * 220, y: cy + (rng() - 0.5) * 160, angle: rng() * 6.28, phase: rng() * 6.28, vx: 0, vy: 0 });
+    }
+  }
   return { trees, rocks, lamps, flowers, sheep, deer };
 }
 
-// Solid circles the player and the runabout cannot walk through.
 export function buildColliders(scatter) {
   const colliders = [];
   for (const h of HOUSES) colliders.push({ x: h.x, y: h.y - 6, r: h.w * 0.42 });
-  colliders.push({ x: 820, y: 1605, r: 62 });       // clocktower
-  colliders.push({ x: 620, y: 600, r: 74 });        // windmill
-  colliders.push({ x: 3120, y: 380, r: 66 });       // beacon
-  for (let i = 0; i < 9; i++) {                     // old stones ring
+  colliders.push({ x: 820, y: 1605, r: 62 }); // clocktower base
+  colliders.push({ x: WINDMILL.x, y: WINDMILL.y, r: 74 });
+  colliders.push({ x: BEACON.x, y: BEACON.y, r: 66 });
+  for (let i = 0; i < 9; i++) {
     const a = (i / 9) * Math.PI * 2;
-    colliders.push({ x: 2320 + Math.cos(a) * 105, y: 1150 + Math.sin(a) * 78, r: 30 });
+    colliders.push({ x: STONES.x + Math.cos(a) * STONES.rx, y: STONES.y + Math.sin(a) * STONES.ry, r: 30 });
   }
   for (const t of scatter.trees) colliders.push({ x: t.x, y: t.y, r: 17 * t.s });
-  for (const r of scatter.rocks) if (r.s > 0.95) colliders.push({ x: r.x, y: r.y, r: 26 * r.s });
+  for (const r of scatter.rocks) if (r.s > 1.05) colliders.push({ x: r.x, y: r.y, r: 22 * r.s });
   return colliders;
 }
